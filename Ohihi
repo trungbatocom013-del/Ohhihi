@@ -1,0 +1,420 @@
+local player = game.Players.LocalPlayer
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+
+local OpenButton = Instance.new("TextButton")
+OpenButton.Size = UDim2.new(0, 100, 0, 40)
+OpenButton.Position = UDim2.new(0, 10, 0.5, 0)
+OpenButton.Text = "Open GUI"
+OpenButton.Parent = ScreenGui
+
+-- Admin Frame
+local AdminFrame = Instance.new("Frame")
+AdminFrame.Size = UDim2.new(0, 300, 0, 200)
+AdminFrame.Position = UDim2.new(0.5, -150, 0.5, -100)
+AdminFrame.Visible = false
+AdminFrame.Parent = ScreenGui
+
+OpenButton.MouseButton1Click:Connect(function()
+    AdminFrame.Visible = not AdminFrame.Visible
+end)
+
+-- Load Orion Library
+local OrionLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/shlexware/Orion/main/source"))()
+
+local Window = OrionLib:MakeWindow({
+    Name = "By Ohboi - Universal Hack",
+    HidePremium = false,
+    SaveConfig = false,
+    ConfigFolder = "OhboiHack"
+})
+
+-- ============== MAIN TAB ==============
+local MainTab = Window:MakeTab({
+    Name = "Main",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+-- Character Controls Section
+local CharacterSection = MainTab:AddSection({
+    Name = "Character Controls"
+})
+
+MainTab:AddButton({
+    Name = "Reset Character",
+    Callback = function()
+        local player = game.Players.LocalPlayer
+        if player.Character then
+            player.Character:BreakJoints()
+        end
+    end
+})
+
+MainTab:AddSlider({
+    Name = "WalkSpeed",
+    Min = 16,
+    Max = 500,
+    Default = 16,
+    Increment = 1,
+    ValueName = "Speed",
+    Callback = function(Value)
+        local char = game.Players.LocalPlayer.Character
+        if char and char:FindFirstChild("Humanoid") then
+            char.Humanoid.WalkSpeed = Value
+        end
+    end
+})
+
+MainTab:AddSlider({
+    Name = "JumpPower",
+    Min = 50,
+    Max = 500,
+    Default = 50,
+    Increment = 5,
+    ValueName = "Jump",
+    Callback = function(Value)
+        local char = game.Players.LocalPlayer.Character
+        if char and char:FindFirstChild("Humanoid") then
+            char.Humanoid.JumpPower = Value
+        end
+    end
+})
+
+-- Fly Toggle
+MainTab:AddToggle({
+    Name = "Fly Mode",
+    Default = false,
+    Callback = function(Value)
+        _G.FlyEnabled = Value
+        local char = game.Players.LocalPlayer.Character
+        if char then
+            local hum = char:FindFirstChild("Humanoid")
+            local root = char:FindFirstChild("HumanoidRootPart")
+            if hum and root then
+                hum.PlatformStand = Value
+                
+                if Value then
+                    local Camera = workspace.CurrentCamera
+                    local UserInputService = game:GetService("UserInputService")
+                    local RunService = game:GetService("RunService")
+                    
+                    _G.FlyConnection = RunService.RenderStepped:Connect(function()
+                        if not _G.FlyEnabled or not root then
+                            _G.FlyConnection:Disconnect()
+                            _G.FlyConnection = nil
+                            return
+                        end
+                        
+                        local moveDirection = Vector3.new()
+                        local speed = 50
+                        
+                        if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                            moveDirection = moveDirection + Camera.CFrame.LookVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+                            moveDirection = moveDirection - Camera.CFrame.LookVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+                            moveDirection = moveDirection - Camera.CFrame.RightVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+                            moveDirection = moveDirection + Camera.CFrame.RightVector
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                            moveDirection = moveDirection + Vector3.new(0, 1, 0)
+                        end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+                            moveDirection = moveDirection - Vector3.new(0, 1, 0)
+                        end
+                        
+                        if moveDirection.Magnitude > 0 then
+                            moveDirection = moveDirection.Unit * speed
+                            root.Velocity = moveDirection
+                        else
+                            root.Velocity = Vector3.new(0, 0, 0)
+                        end
+                    end)
+                else
+                    if _G.FlyConnection then
+                        _G.FlyConnection:Disconnect()
+                        _G.FlyConnection = nil
+                    end
+                end
+            end
+        end
+    end
+})
+
+-- Noclip Toggle
+MainTab:AddToggle({
+    Name = "Noclip",
+    Default = false,
+    Callback = function(Value)
+        _G.NoclipEnabled = Value
+        local RunService = game:GetService("RunService")
+        
+        if Value then
+            _G.NoclipConnection = RunService.Stepped:Connect(function()
+                if _G.NoclipEnabled then
+                    local char = game.Players.LocalPlayer.Character
+                    if char then
+                        for _, part in pairs(char:GetDescendants()) do
+                            if part:IsA("BasePart") then
+                                part.CanCollide = false
+                            end
+                        end
+                    end
+                end
+            end)
+        else
+            if _G.NoclipConnection then
+                _G.NoclipConnection:Disconnect()
+                _G.NoclipConnection = nil
+            end
+        end
+    end
+})
+
+-- ============== ESP TAB ==============
+local ESPTab = Window:MakeTab({
+    Name = "ESP",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+-- ESP Main Toggle
+ESPTab:AddToggle({
+    Name = "Enable ESP",
+    Default = false,
+    Callback = function(Value)
+        _G.ESPEnabled = Value
+        
+        if Value then
+            -- Create ESP for all players
+            local Players = game:GetService("Players")
+            local RunService = game:GetService("RunService")
+            local LocalPlayer = Players.LocalPlayer
+            local Camera = workspace.CurrentCamera
+            
+            _G.ESPObjects = {}
+            
+            -- Function to create ESP for a player
+            local function createESP(player)
+                if player == LocalPlayer then return end
+                
+                local character = player.Character
+                if not character then
+                    player.CharacterAdded:Connect(function(newChar)
+                        task.wait(0.5)
+                        createESP(player)
+                    end)
+                    return
+                end
+                
+                local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+                if not humanoidRootPart then return end
+                
+                -- Highlight
+                local highlight = Instance.new("Highlight")
+                highlight.FillColor = Color3.fromRGB(255, 50, 50)
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight.FillTransparency = 0.3
+                highlight.OutlineTransparency = 0.5
+                highlight.Parent = character
+                
+                -- Billboard
+                local billboard = Instance.new("BillboardGui")
+                billboard.Size = UDim2.new(0, 200, 0, 50)
+                billboard.StudsOffset = Vector3.new(0, 3, 0)
+                billboard.AlwaysOnTop = true
+                billboard.Parent = character
+                
+                -- Name label
+                local nameLabel = Instance.new("TextLabel")
+                nameLabel.Size = UDim2.new(1, 0, 0.5, 0)
+                nameLabel.BackgroundTransparency = 1
+                nameLabel.Text = player.Name
+                nameLabel.TextColor3 = Color3.fromRGB(255, 255, 0)
+                nameLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+                nameLabel.TextStrokeTransparency = 0.3
+                nameLabel.Font = Enum.Font.SourceSansBold
+                nameLabel.TextSize = 18
+                nameLabel.Parent = billboard
+                
+                -- Distance label
+                local distanceLabel = Instance.new("TextLabel")
+                distanceLabel.Size = UDim2.new(1, 0, 0.5, 0)
+                distanceLabel.Position = UDim2.new(0, 0, 0.5, 0)
+                distanceLabel.BackgroundTransparency = 1
+                distanceLabel.Text = "0m"
+                distanceLabel.TextColor3 = Color3.fromRGB(0, 255, 255)
+                distanceLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+                distanceLabel.TextStrokeTransparency = 0.3
+                distanceLabel.Font = Enum.Font.SourceSans
+                distanceLabel.TextSize = 14
+                distanceLabel.Parent = billboard
+                
+                table.insert(_G.ESPObjects, {
+                    Player = player,
+                    Highlight = highlight,
+                    Billboard = billboard,
+                    DistanceLabel = distanceLabel
+                })
+            end
+            
+            -- Create ESP for all existing players
+            for _, player in pairs(Players:GetPlayers()) do
+                createESP(player)
+            end
+            
+            -- Track new players
+            Players.PlayerAdded:Connect(function(player)
+                player.CharacterAdded:Connect(function()
+                    task.wait(0.5)
+                    createESP(player)
+                end)
+            end)
+            
+            -- Update distances
+            _G.ESPUpdateConnection = RunService.RenderStepped:Connect(function()
+                if not _G.ESPEnabled then
+                    _G.ESPUpdateConnection:Disconnect()
+                    return
+                end
+                
+                for _, obj in pairs(_G.ESPObjects) do
+                    local character = obj.Player.Character
+                    if character and character:FindFirstChild("HumanoidRootPart") then
+                        local rootPart = character.HumanoidRootPart
+                        local distance = (rootPart.Position - Camera.CFrame.Position).Magnitude
+                        obj.DistanceLabel.Text = math.floor(distance) .. "m"
+                        
+                        -- Color based on distance
+                        if distance < 20 then
+                            obj.Highlight.FillColor = Color3.fromRGB(255, 0, 0)      -- Close: Red
+                        elseif distance < 50 then
+                            obj.Highlight.FillColor = Color3.fromRGB(255, 165, 0)    -- Medium: Orange
+                        else
+                            obj.Highlight.FillColor = Color3.fromRGB(0, 255, 0)      -- Far: Green
+                        end
+                    end
+                end
+            end)
+        else
+            -- Disable ESP
+            for _, obj in pairs(_G.ESPObjects or {}) do
+                pcall(function()
+                    if obj.Highlight then obj.Highlight:Destroy() end
+                    if obj.Billboard then obj.Billboard:Destroy() end
+                end)
+            end
+            _G.ESPObjects = {}
+            
+            if _G.ESPUpdateConnection then
+                _G.ESPUpdateConnection:Disconnect()
+                _G.ESPUpdateConnection = nil
+            end
+        end
+    end
+})
+
+-- ESP Settings
+ESPTab:AddLabel("ESP Settings")
+
+ESPTab:AddToggle({
+    Name = "Show Team ESP",
+    Default = true,
+    Callback = function(Value)
+        _G.ShowTeamESP = Value
+    end
+})
+
+ESPTab:AddToggle({
+    Name = "Show Distance",
+    Default = true,
+    Callback = function(Value)
+        _G.ShowDistance = Value
+    end
+})
+
+-- ============== ITEMS TAB ==============
+local ItemsTab = Window:MakeTab({
+    Name = "Items",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+ItemsTab:AddLabel("Item ESP (Coming Soon)")
+
+ItemsTab:AddButton({
+    Name = "Find Nearest Chest",
+    Callback = function()
+        local nearest = nil
+        local nearestDist = math.huge
+        local root = game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        
+        if root then
+            for _, obj in pairs(workspace:GetDescendants()) do
+                if obj:IsA("BasePart") and obj.Name:lower():find("chest") then
+                    local dist = (obj.Position - root.Position).Magnitude
+                    if dist < nearestDist then
+                        nearest = obj
+                        nearestDist = dist
+                    end
+                end
+            end
+            
+            if nearest then
+                root.CFrame = CFrame.new(nearest.Position + Vector3.new(0, 5, 0))
+                OrionLib:MakeNotification({
+                    Name = "Teleported",
+                    Content = "Teleported to nearest chest!",
+                    Time = 3
+                })
+            else
+                OrionLib:MakeNotification({
+                    Name = "Not Found",
+                    Content = "No chests found nearby!",
+                    Time = 3
+                })
+            end
+        end
+    end
+})
+
+-- ============== MISC TAB ==============
+local MiscTab = Window:MakeTab({
+    Name = "Misc",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+MiscTab:AddButton({
+    Name = "Infinite Yield (Admin)",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+    end
+})
+
+MiscTab:AddButton({
+    Name = "CMD-X (Console)",
+    Callback = function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/CMD-X/CMD-X/master/Source"))()
+    end
+})
+
+MiscTab:AddButton({
+    Name = "Notification Test",
+    Callback = function()
+        OrionLib:MakeNotification({
+            Name = "Universal Hack",
+            Content = "All features working!",
+            Time = 3
+        })
+    end
+})
+
+-- Initialize Orion
+OrionLib:Init()
